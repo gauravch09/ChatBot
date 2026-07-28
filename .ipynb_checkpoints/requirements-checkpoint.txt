@@ -1,8 +1,4 @@
-app.py
-chatbot.csv
-vectorizer.pkl
-README.md
-requirements.txt
+
 numpy
 pandas
 joblib
