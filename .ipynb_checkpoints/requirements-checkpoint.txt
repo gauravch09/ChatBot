@@ -1,7 +1,6 @@
-
-numpy
-pandas
-joblib
 streamlit
+pandas
+numpy
 scikit-learn
 nltk
+joblib

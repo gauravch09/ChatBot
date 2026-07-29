@@ -8,248 +8,172 @@ from nltk.tokenize import word_tokenize
 from nltk.corpus import stopwords
 from nltk.stem import PorterStemmer
 
-# Download NLTK Data
-nltk.download('punkt')
-nltk.download('stopwords')
+# -----------------------------
+# Download NLTK Resources
+# -----------------------------
+try:
+    nltk.data.find("tokenizers/punkt")
+except LookupError:
+    nltk.download("punkt")
 
-# Page Configuration
+try:
+    nltk.data.find("corpora/stopwords")
+except LookupError:
+    nltk.download("stopwords")
 
+# -----------------------------
+# Page Config
+# -----------------------------
 st.set_page_config(
     page_title="ML Chatbot",
     page_icon="🤖",
     layout="centered"
 )
 
-# Load Model Files
-
+# -----------------------------
+# Load Model
+# -----------------------------
 @st.cache_resource
 def load_model():
 
-    model = pickle.load(
-        open("chatbot_model.pkl", "rb")
-    )
+    with open("chatbot_model.pkl", "rb") as f:
+        model = pickle.load(f)
 
-    vectorizer = pickle.load(
-        open("vectorizer.pkl", "rb")
-    )
+    with open("vectorizer.pkl", "rb") as f:
+        vectorizer = pickle.load(f)
 
     return model, vectorizer
 
 
-
 model, vectorizer = load_model()
 
+# -----------------------------
 # Load Dataset
-
+# -----------------------------
 @st.cache_data
 def load_data():
-
-    df = pd.read_csv("chatbot.csv")
-
-    return df
-
+    return pd.read_csv("chatbot.csv")
 
 
 df = load_data()
 
-# Text Preprocessing
-
+# -----------------------------
+# NLP Preprocessing
+# -----------------------------
 stemmer = PorterStemmer()
 
-stop_words = set(
-    stopwords.words("english")
-)
+stop_words = set(stopwords.words("english"))
 
 
 def clean_text(text):
 
-    # lowercase
     text = text.lower()
 
-
-    # remove punctuation
     text = text.translate(
-        str.maketrans(
-            "",
-            "",
-            string.punctuation
-        )
+        str.maketrans("", "", string.punctuation)
     )
 
-
-    # tokenize
     words = word_tokenize(text)
 
-
-    # remove stop words + stemming
     words = [
         stemmer.stem(word)
         for word in words
         if word not in stop_words
     ]
 
-
     return " ".join(words)
 
-
-# Chatbot Prediction Function
-
+# -----------------------------
+# Prediction
+# -----------------------------
 def chatbot_response(user_text):
-
 
     cleaned = clean_text(user_text)
 
-
-    # Convert text into numbers
-
-    vector = vectorizer.transform(
-        [cleaned]
-    )
-
-
-    # Prediction
+    vector = vectorizer.transform([cleaned])
 
     intent = model.predict(vector)[0]
 
-
-    # Confidence score
-
-    probability = model.predict_proba(vector)
-
-    confidence = probability.max()
-
-
-
-    # Low confidence handling
+    try:
+        confidence = model.predict_proba(vector).max()
+    except:
+        confidence = 1.0
 
     if confidence < 0.40:
+        return "Sorry, I couldn't understand your question."
 
-        return (
-            "Sorry, I am not sure about that. "
-            "Please ask something related to AI, ML, Python, or Data Science."
-        )
+    result = df[df["intent"] == intent]
 
+    if len(result) == 0:
+        return "Sorry, no response found."
 
+    return result["response"].iloc[0]
 
-    # Get response from CSV
-
-    response = df[
-        df["intent"] == intent
-    ]["response"].iloc[0]
-
-
-    return response
-
-
-
-# Session Chat History
-
+# -----------------------------
+# Session State
+# -----------------------------
 if "messages" not in st.session_state:
-
     st.session_state.messages = []
 
-
-
-# User Interface
-
-
+# -----------------------------
+# UI
+# -----------------------------
 st.title("🤖 Machine Learning Chatbot")
 
 st.write(
-    "Ask questions about Python, AI, Machine Learning, Deep Learning and Data Science."
+    "Ask questions about AI, Machine Learning, Python and Data Science."
 )
 
-
-
-# Display old messages
-
+# Display Chat History
 for message in st.session_state.messages:
 
-    with st.chat_message(
-        message["role"]
-    ):
-
-        st.write(
-            message["content"]
-        )
-
-
+    with st.chat_message(message["role"]):
+        st.write(message["content"])
 
 # User Input
-
-user_input = st.chat_input(
-    "Type your message here..."
-)
-
-
+user_input = st.chat_input("Type your message...")
 
 if user_input:
 
-
-    # Display user message
-
     st.session_state.messages.append(
         {
-            "role":"user",
-            "content":user_input
+            "role": "user",
+            "content": user_input
         }
     )
-
 
     with st.chat_message("user"):
-
         st.write(user_input)
 
-
-
-    # Get bot response
-
-    answer = chatbot_response(
-        user_input
-    )
-
-
-    # Display bot message
+    answer = chatbot_response(user_input)
 
     st.session_state.messages.append(
         {
-            "role":"assistant",
-            "content":answer
+            "role": "assistant",
+            "content": answer
         }
     )
 
-
     with st.chat_message("assistant"):
-
         st.write(answer)
 
-
+# -----------------------------
 # Sidebar
-
+# -----------------------------
 with st.sidebar:
 
+    st.header("About")
 
-    st.header("About Chatbot")
+    st.write("""
+### Technologies Used
 
+- NLP
+- TF-IDF Vectorizer
+- Logistic Regression
+- Scikit-learn
+- Streamlit
+""")
 
-    st.write(
-        """
-        This chatbot uses:
-
-        ✅ NLP Text Processing
-
-        ✅ TF-IDF Vectorization
-
-        ✅ Logistic Regression
-
-        ✅ Streamlit
-
-        """
-    )
-
-
-    if st.button("Clear Chat"):
-
+    if st.button("🗑 Clear Chat"):
         st.session_state.messages = []
-
         st.rerun()
